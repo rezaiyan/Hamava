@@ -3,6 +3,27 @@ description: "Validates required environment variables and generates local.prope
 runs:
   using: "composite"
   steps:
+    # GitHub gives Dependabot runs no Actions secrets, and those runs only compile and test.
+    # Every other run still fails below when a secret is missing.
+    - name: Use placeholders on Dependabot PRs
+      if: github.event.pull_request.user.login == 'dependabot[bot]'
+      shell: bash
+      run: |
+        placeholder() {
+          if [ -z "${!1}" ]; then echo "$1=$2" >> "$GITHUB_ENV"; fi
+        }
+        # The build checks these: a host with a dot, and the app's own package name
+        placeholder VOKAB_BACKEND_URL https://ci.example.invalid/api/v1
+        placeholder ANDROID_PACKAGE_NAME "$(grep '^applicationId=' versioning.properties | cut -d= -f2)"
+        placeholder FIREBASE_MOBILE_SDK_APP_ID 1:1:android:1
+        for key in GOOGLE_SERVER_CLIENT_ID GOOGLE_IOS_CLIENT_ID GOOGLE_IOS_URL_SCHEME \
+          FIREBASE_ANDROID_API_KEY FIREBASE_PROJECT_NUMBER FIREBASE_PROJECT_ID FIREBASE_STORAGE_BUCKET \
+          GOOGLE_ANDROID_CLIENT_ID_RELEASE ANDROID_CERT_HASH_RELEASE \
+          GOOGLE_ANDROID_CLIENT_ID_DEBUG ANDROID_CERT_HASH_DEBUG \
+          IOS_BUNDLE_ID IOS_APP_STORE_ID REVENUECAT_ANDROID_KEY REVENUECAT_IOS_KEY FIREBASE_WEB_API_KEY; do
+          placeholder "$key" placeholder
+        done
+
     - name: Validate required environment variables
       shell: bash
       run: |
